@@ -6,8 +6,8 @@ from fastapi.responses import JSONResponse
 
 from .brief_parser.contracts import RequestError
 from .brief_parser.service import FIELD_RULES
-from .flow import run_search,replay
-from .settings import TITLE,ROLE,FORM,SCENARIO,case_records,source_records
+from .flow import run_search,replay,run_bundle_plan,replay_archived_bundle
+from .settings import TITLE,ROLE,FORM,SCENARIO,case_records,source_records,overlap_feed_records
 
 app=FastAPI(title=TITLE,description=SCENARIO,version='1.0.0',redoc_url=None)
 Category=Literal['request','snapshot','recall','eligibility','ranking','audit']
@@ -74,3 +74,25 @@ def trace_case(key:str,stage:Category='audit',data:dict=Depends(cases_by_key)):
 def batch_score(cutoff:Annotated[int,Query(ge=1,le=30)]=5):
     benchmark=case_records()
     return replay(benchmark,source_records(),cutoff)
+
+
+@app.get('/api/v1/overlap/feed')
+def overlap_feed():
+    return overlap_feed_records()
+
+
+@app.post('/api/v1/reach_plan')
+def reach_plan(form:Annotated[dict,Body()],
+               feed:Annotated[list,Depends(active_feed)],
+               overlap:Annotated[dict,Depends(overlap_feed_records)]):
+    """结合当前重合证据，给一张投放单出一组可购买档位。"""
+    _,plan=run_bundle_plan(form,feed,overlap)
+    return plan.as_receipt()
+
+
+@app.post('/api/v1/reach_plan/replay')
+def reach_plan_replay(package:Annotated[dict,Body()],
+                      feed:Annotated[list,Depends(active_feed)],
+                      overlap:Annotated[dict,Depends(overlap_feed_records)]):
+    """按复核单冻结的原版证据回放，并标注当前上游证据是否已更新。"""
+    return replay_archived_bundle(package['receipt'],package['request'],feed,overlap)

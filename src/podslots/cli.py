@@ -2,8 +2,8 @@ import argparse
 import json
 import sys
 
-from .settings import TITLE,case_records,read_json,source_records
-from .flow import replay,run_search,sample_case
+from .settings import TITLE,case_records,read_json,source_records,overlap_feed_records
+from .flow import replay,run_search,sample_case,run_bundle_plan,replay_archived_bundle
 from .brief_parser.contracts import RequestError
 
 STAGES=('request','snapshot','recall','eligibility','ranking','audit')
@@ -24,6 +24,16 @@ def parser():
     assess=commands.add_parser('evaluate',help='与过滤后的关键词基线比较')
     assess.add_argument('--cutoff',type=int,default=5)
     assess.add_argument('--ledger',help='指定业务台账 JSON')
+    plan=commands.add_parser('plan',help='结合重合证据出一组可购买档位')
+    plan.add_argument('case',nargs='?',default='primary')
+    plan.add_argument('--ledger',help='指定业务台账 JSON')
+    plan.add_argument('--overlap',help='指定听众重合证据 JSON')
+    plan.add_argument('--reach-weight',type=float,default=0.6,help='净触达权重')
+    plan.add_argument('--completion-weight',type=float,default=0.4,help='预计完播权重')
+    replay_cmd=commands.add_parser('replay',help='按复核单冻结的原版证据回放整组方案')
+    replay_cmd.add_argument('receipt',help='保存的整组方案复核单 JSON')
+    replay_cmd.add_argument('--ledger',help='指定业务台账 JSON')
+    replay_cmd.add_argument('--overlap',help='当前上游重合证据 JSON，用于判断是否过期')
     return arguments
 
 
@@ -33,6 +43,16 @@ def execute(options):
     source=source_records(options.ledger)
     if options.command=='evaluate':
         return replay(case_records(),source,options.cutoff)
+    if options.command=='plan':
+        request=sample_case(options.case)['request']
+        overlap=overlap_feed_records(options.overlap)
+        weights={'reach':options.reach_weight,'completion':options.completion_weight}
+        _,plan=run_bundle_plan(request,source,overlap,weights)
+        return plan.as_receipt()
+    if options.command=='replay':
+        package=read_json(options.receipt)
+        current=overlap_feed_records(options.overlap) if options.overlap else None
+        return replay_archived_bundle(package['receipt'],package['request'],source,current)
     request=read_json(options.request) if options.command=='inspect' else sample_case(options.case)['request']
     return run_search(request,source).stage(options.stage)
 

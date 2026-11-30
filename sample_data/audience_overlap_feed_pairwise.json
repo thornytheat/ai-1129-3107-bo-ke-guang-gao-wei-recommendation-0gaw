@@ -1,0 +1,59 @@
+{
+  "feed_version": "ov-2026w48-pairwise-1",
+  "generated_at": "2026-11-29T08:00:00+08:00",
+  "dedupe_mode": "pairwise",
+  "audiences": [
+    {
+      "id": "A-12",
+      "group": "野径节目",
+      "total_listeners": 42000
+    },
+    {
+      "id": "A-17",
+      "group": "晨间播客",
+      "total_listeners": 45000
+    },
+    {
+      "id": "A-32",
+      "group": "城市传播",
+      "total_listeners": 30000
+    },
+    {
+      "id": "A-48",
+      "group": "城市传播",
+      "total_listeners": 97000
+    }
+  ],
+  "edges": [
+    {
+      "left": "A-12",
+      "right": "A-17",
+      "shared_listeners": 4000
+    },
+    {
+      "left": "A-12",
+      "right": "A-32",
+      "shared_listeners": 3000
+    },
+    {
+      "left": "A-12",
+      "right": "A-48",
+      "shared_listeners": 5000
+    },
+    {
+      "left": "A-17",
+      "right": "A-32",
+      "shared_listeners": 6000
+    },
+    {
+      "left": "A-17",
+      "right": "A-48",
+      "shared_listeners": 7000
+    },
+    {
+      "left": "A-32",
+      "right": "A-48",
+      "shared_listeners": 12000
+    }
+  ]
+}

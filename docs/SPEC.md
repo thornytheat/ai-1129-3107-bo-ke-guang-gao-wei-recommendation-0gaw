@@ -33,3 +33,38 @@
 - **户外装备排期** · A-12、A-17、A-32
 - **低频补量** · A-17、A-32
 - **类目无目标** · 核验无放行候选
+
+## 整组购买与净触达
+
+在资格裁决放行的档位上，结合上游听众重合证据，给一张投放单出一组可购买档位（允许同档叠买）。入口为 `POST /api/v1/reach_plan`，复核回放入口为 `POST /api/v1/reach_plan/replay`，证据清单见 `GET /api/v1/overlap/feed`。
+
+### 重合证据（版本化输入）
+
+样例 `sample_data/audience_overlap_feed.json`（exact）与 `audience_overlap_feed_pairwise.json`（pairwise）。顶层字段为 `feed_version`、`generated_at`、`dedupe_mode`、`audiences`、`edges`。
+
+| 字段 | 含义 |
+|---|---|
+| `audiences[].id` | 档位标识，必须能对应到放行记录 |
+| `audiences[].total_listeners` | 档位毛听众量，需与台账 `facts.listeners` 一致，不一致直接报错而非隐式取舍 |
+| `audiences[].listener_ids` | exact 口径的听众标识全集，数量须等于毛听众量，复核回放原样冻结 |
+| `edges[].left/right/shared_listeners` | 两档共享听众数，归一无向边，不得超过较小档位听众量 |
+
+内容指纹 `stamp` 由上述字段规范化哈希得到；上游任一记录更新都会改变指纹，作为“需要重算”的判据。缺重合证据的放行档位进入 `evidence.missing_overlap_evidence`，不参与购买。
+
+### 去重口径
+
+- `exact`：对 `listener_ids` 求并集，同一听众跨节目只计一次，可逐人复核；
+- `pairwise`：仅有汇总重合量时按一阶/二阶容斥估计 `Σ|Ai| − Σ|Ai∩Aj|`，下界截到 0。
+
+同一档位第二次及以后叠买的边际净触达恒为 0，只累计预计完播。
+
+### 预算与目标
+
+- 预算口径与 `sponsor_exclusion` 硬约束同源（`pacing_allowance`）：`min(budget, (percent+12)%·(spent+budget) − spent)`，整组 `spent_cents` 不得超过该余款。
+- 单档购买次数上限为 `max_repeats − facts.frequency`。
+- 净触达与预计完播分别按“不受预算约束的参考上限”归一化，再加权（默认 0.6/0.4，可经 `--reach-weight/--completion-weight` 调整），避免两个量纲直接相加。
+- 候选组合规模不超过 20 万时枚举全部可行购买向量取全局最优（`exact_enumeration`）；超过则回落到带“最佳单档”兜底的预算覆盖贪心（`greedy_coverage`），求解器与枚举量写入证据。
+
+### 复核与回放
+
+回执 `evidence.overlap_feed` 冻结当次考虑过的**全部**档位证据（含未购项与完整听众标识）。复核时只依赖这份冻结证据重算，`replay_bundle` 逐字段比对档位、购买次数、净触达、预计完播与费用；`feed_staleness` 用指纹判断当前上游证据是否已更新。上游更新会标记 `stale=true` 触发重算，但不会改写按原版证据回放的历史结论。

@@ -20,6 +20,22 @@ docker compose exec -T app python -m podslots.cli search exception
 docker compose exec -T app python -m podslots.cli evaluate --cutoff 5
 ```
 
+## 整组购买与净触达
+
+在放行档位上结合听众重合证据出一组可购买档位：同一听众跨节目只计一次，叠买只增完播不增触达，整组费用不超过当期节奏余款。
+
+```sh
+# 默认 0.6 净触达 / 0.4 预计完播，可调权
+docker compose exec -T app python -m podslots.cli plan primary
+docker compose exec -T app python -m podslots.cli plan primary --reach-weight 1 --completion-weight 0
+# 用只有汇总重合量的 pairwise 证据
+docker compose exec -T app python -m podslots.cli plan primary --overlap sample_data/audience_overlap_feed_pairwise.json
+# 保存复核单后按冻结的原版证据回放
+docker compose exec -T app python -m podslots.cli replay 复核包.json
+```
+
+接口：`POST /api/v1/reach_plan` 出方案、`POST /api/v1/reach_plan/replay` 复核回放、`GET /api/v1/overlap/feed` 查看版本化证据。上游重合记录更新后内容指纹变化，回放时通过 `staleness` 标记触发重算，但历史结论仍按原版证据复现。
+
 ## 输入和复核
 
 - 使用 `GET /api/v1/cases` 获取完整查询样例。将 `request` 对象发送到搜索接口，可修改业务条件进行复盘。
@@ -35,3 +51,4 @@ docker compose exec -T app python -m podslots.cli evaluate --cutoff 5
 | `sponsor_exclusion` | `/api/v1/sponsor_exclusion` |
 | `campaign_pacing` | `/api/v1/campaign_pacing` |
 | `placement_audit` | `/api/v1/placement_audit` |
+| `reach_planning` | `/api/v1/reach_plan`、`/api/v1/reach_plan/replay`、`/api/v1/overlap/feed` |

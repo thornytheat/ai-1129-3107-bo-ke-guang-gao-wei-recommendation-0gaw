@@ -7,6 +7,8 @@ from .audience_overlap.service import retrieve
 from .sponsor_exclusion.service import assess,review_matrix
 from .campaign_pacing.service import select,shortlist_tradeoffs,text_baseline
 from .placement_audit.service import trace,evaluate_results
+from .reach_planning.feed import parse_overlap_feed
+from .reach_planning.service import plan_bundle,replay_bundle,feed_staleness
 from .settings import case_records,source_records
 
 
@@ -76,3 +78,27 @@ def sample_case(label):
 def sample_run(label):
     archived=sample_case(label)
     return run_search(archived['request'],source_records())
+
+
+def run_bundle_plan(body, data, overlap_payload, weights=None):
+    """在既有资格裁决之上，结合重合证据产出整组可购买档位。"""
+    chain=run_search(body,data)
+    feed=parse_overlap_feed(overlap_payload)
+    plan=plan_bundle(chain.request,chain.view,chain.eligibility,feed,weights)
+    return chain,plan
+
+
+def sample_bundle_plan(label, overlap_payload=None, weights=None):
+    from .settings import overlap_feed_records
+    payload=overlap_feed_records() if overlap_payload is None else overlap_payload
+    return run_bundle_plan(sample_case(label)['request'],source_records(),payload,weights)
+
+
+def replay_archived_bundle(archived_receipt, body, data, current_overlap_payload=None, weights=None):
+    """按复核单冻结的原版证据回放，并报告当前上游证据是否已更新。"""
+    chain=run_search(body,data)
+    replay=replay_bundle(archived_receipt,chain.request,chain.view,chain.eligibility,weights)
+    if current_overlap_payload is not None:
+        current_feed=parse_overlap_feed(current_overlap_payload)
+        replay['staleness']=feed_staleness(archived_receipt,current_feed)
+    return replay

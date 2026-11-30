@@ -10,6 +10,7 @@ OFFLINE_ROOT=Path(__file__).resolve().parents[2]
 SAMPLE_DATA=OFFLINE_ROOT/'sample_data'
 CATALOG_FILE=SAMPLE_DATA/'播客商业插播档案.json'
 CASE_FILE=SAMPLE_DATA/'reference_requests.json'
+OVERLAP_FEED_FILE=SAMPLE_DATA/'audience_overlap_feed.json'
 WORKBENCH=OFFLINE_ROOT/'workbench'
 
 
@@ -46,3 +47,7 @@ def source_records(path=None):
 
 def case_records():
     return SourceBundle(CATALOG_FILE,CASE_FILE).cases()
+
+
+def overlap_feed_records(path=None):
+    return read_json(path if path else OVERLAP_FEED_FILE)
